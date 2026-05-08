@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: nncp-restrict-localnet-bridge
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:   ["nmstate.io"]
+        apiVersions: ["v1", "v1beta1"] # Targeting nmstate API versions
+        operations:  ["CREATE", "UPDATE"]
+        resources:   ["nodenetworkconfigurationpolicies"]
+  validations:
+    - expression: >-
+        !has(object.spec) ||
+        !has(object.spec.desiredState) ||
+        !has(object.spec.desiredState.ovn) ||
+        !has(object.spec.desiredState.ovn['bridge-mappings']) ||
+        object.spec.desiredState.ovn['bridge-mappings'].all(m, !has(m.localnet) || (has(m.bridge) && m.bridge == 'br-ex'))
+      message: "NNCP Configuration Denied: If a 'localnet' is specified in OVN bridge-mappings, it must be exclusively attached to the 'br-ex' bridge."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: nncp-restrict-localnet-bridge-binding
+spec:
+  policyName: nncp-restrict-localnet-bridge
+  validationActions: [Deny]

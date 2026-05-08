@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-vm-preference
+  annotations:
+    policies.kyverno.io/title: Require VirtualMachine Preference
+    policies.kyverno.io/subject: VirtualMachine
+    policies.kyverno.io/description: >-
+      This policy requires the spec.preference field to be populated on 
+      all KubeVirt VirtualMachines to ensure consistent configurations.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-spec-preference
+      match:
+        any:
+          - resources:
+              kinds:
+                - kubevirt.io/v1/VirtualMachine
+              operations:
+                - CREATE
+                - UPDATE
+      validate:
+        message: "VirtualMachine creation denied: A Preference must be set under spec.preference (e.g., VirtualMachinePreference or VirtualMachineClusterPreference)."
+        pattern:
+          spec:
+            preference:
+              # The "?*" wildcard enforces that the 'name' field must exist 
+              # and contain a string of at least one character.
+              name: "?*"

@@ -1,0 +1,28 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: require-vm-preference
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:   ["kubevirt.io"]
+        apiVersions: ["v1"]
+        operations:  ["CREATE", "UPDATE"]
+        resources:   ["virtualmachines"]
+  validations:
+    - expression: "has(object.spec) && has(object.spec.preference)"
+      message: "VirtualMachine creation denied: A Preference must be set under spec.preference (e.g., VirtualMachinePreference or VirtualMachineClusterPreference)."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: require-vm-preference-binding
+spec:
+  policyName: require-vm-preference
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: Exists # Applies to all namespaces. Adjust to target specific ones.
